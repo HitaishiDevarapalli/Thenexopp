@@ -305,12 +305,14 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onPropertyClick 
   const rentPropertyListingsShowcase = React.useMemo(() => {
     return activeProperties
       .filter(p => !isPropertySold(p) && p.listingStatus !== 'Hidden' && p.listingStatus !== 'Draft' && isRentPropertyListing(p))
+      .slice(0, 4)
       .map(p => toPropertyShowcaseCard(p, 'Rent'));
   }, [activeProperties]);
 
   const buyPropertyListingsShowcase = React.useMemo(() => {
     return activeProperties
       .filter(p => !isPropertySold(p) && p.listingStatus !== 'Hidden' && p.listingStatus !== 'Draft' && !isRentPropertyListing(p))
+      .slice(0, 4)
       .map(p => toPropertyShowcaseCard(p, 'Buy'));
   }, [activeProperties]);
 
@@ -355,28 +357,6 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onPropertyClick 
               {title}
             </h2>
           </div>
-          <button 
-            onClick={() => onNavigate(viewMorePage)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              backgroundColor: '#ECFDF5',
-              color: '#059669',
-              border: 'none',
-              padding: '8px 16px',
-              borderRadius: '12px',
-              fontSize: '13px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              transition: 'all 0.2s',
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#D1FAE5'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#ECFDF5'; }}
-          >
-            <span>View More</span>
-            <FaArrowRight style={{ fontSize: '11px' }} />
-          </button>
         </div>
 
         <div className="responsive-property-grid" style={{ gap: '16px' }}>
