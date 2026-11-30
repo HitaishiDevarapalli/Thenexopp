@@ -815,7 +815,8 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
   const [wishlisted, setWishlisted] = useState<Record<string, boolean>>({});
   const [demandFilter, setDemandFilter] = useState<'All' | 'High' | 'Medium' | 'Low'>('All');
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(12);
+  // Keep the published project set together on the default Buy/Rent results page.
+  const [itemsPerPage, setItemsPerPage] = useState(24);
 
 
 
