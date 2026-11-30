@@ -297,7 +297,7 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
   const [activeTab, setActiveTab] = useState<'All' | 'Buy' | 'Rent' | 'Commercial' | 'Plots' | 'New Projects'>('All');
   const [locationText, setLocationText] = useState('');
   const [propertyType, setPropertyType] = useState('All Types');
-  const [budget, setBudget] = useState('₹ 1K - 1Cr+');
+  const [budget, setBudget] = useState('₹ 1K - ₹ 10Cr');
   const [bhkFilter, setBhkFilter] = useState('Any BHK');
   const [rentCategoryFilter, setRentCategoryFilter] = useState<'All' | 'Residential' | 'Commercial'>('All');
   const [selectedPropertyTypesFilter, setSelectedPropertyTypesFilter] = useState<string[]>([]);
@@ -432,14 +432,14 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
     }
   }, [_initialCategory]);
 
-  // Centralized numeric budget limits (in Lakhs: 0.01 to 100)
+  // Centralized numeric budget limits in Lakhs: 0.01 to ₹10 crore for purchases.
   const [minBudget, setMinBudget] = useState(0.01);
-  const [maxBudget, setMaxBudget] = useState(100);
+  const [maxBudget, setMaxBudget] = useState(1000);
   const [dragging, setDragging] = useState<'min' | 'max' | null>(null);
 
   const isRent = activeTab === 'Rent' || _initialCategory === 'Rent';
   const sliderMin = 0.01;
-  const sliderMax = isRent ? 10 : 100;
+  const sliderMax = isRent ? 10 : 1000;
 
   useEffect(() => {
     if (isRent) {
@@ -447,7 +447,7 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
       setMaxBudget(10);
     } else {
       setMinBudget(0.01);
-      setMaxBudget(100);
+      setMaxBudget(1000);
     }
   }, [isRent]);
 
@@ -496,7 +496,7 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
       }
     }
     if (lakhs !== null && lakhs >= sliderMin) {
-      setMinBudget(Math.min(lakhs, maxBudget - 0.01));
+      setMinBudget(Math.min(lakhs, sliderMax - 0.01, maxBudget - 0.01));
     }
   };
 
@@ -522,7 +522,7 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
       }
     }
     if (lakhs !== null) {
-      setMaxBudget(Math.max(lakhs, minBudget + 0.01));
+      setMaxBudget(Math.min(sliderMax, Math.max(lakhs, minBudget + 0.01)));
     }
   };
 
@@ -548,9 +548,9 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
         setMaxBudget(10);
       }
     } else {
-      if (val === '₹ 1K - 1Cr+') {
+      if (val === '₹ 1K - ₹ 10Cr') {
         setMinBudget(0.01);
-        setMaxBudget(100);
+        setMaxBudget(1000);
       } else if (val === 'Under ₹ 5L') {
         setMinBudget(0.01);
         setMaxBudget(5);
@@ -723,8 +723,8 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
   useEffect(() => {
     const isRentTab = activeTab === 'Rent';
     setMinBudget(0.01);
-    setMaxBudget(isRentTab ? 10 : 100);
-    setBudget(isRentTab ? '₹ 1K - 10L+' : '₹ 1K - 1Cr+');
+    setMaxBudget(isRentTab ? 10 : 1000);
+    setBudget(isRentTab ? '₹ 1K - 10L+' : '₹ 1K - ₹ 10Cr');
     setRentCategoryFilter('All');
     setSelectedPropertyTypesFilter([]);
 
@@ -1017,10 +1017,10 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
     setSelectedTypes([]);
     setSelectedMoreFilters([]);
     setMinBudget(0.01);
-    setMaxBudget(isRent ? 10 : 100);
+    setMaxBudget(isRent ? 10 : 1000);
     setActiveQuickFilter(null);
     setPropertyType(activeTab === 'Commercial' ? 'All Commercial' : activeTab === 'Plots' ? 'All Plots' : activeTab === 'New Projects' ? 'All Projects' : 'All Types');
-    setBudget(isRent ? '₹ 1K - 10L+' : '₹ 1K - 1Cr+');
+    setBudget(isRent ? '₹ 1K - 10L+' : '₹ 1K - ₹ 10Cr');
     setBhkFilter(activeTab === 'Commercial' ? 'Any Usage' : activeTab === 'Plots' ? 'Any Size' : activeTab === 'New Projects' ? 'Any Stage' : 'Any BHK');
     setRentCategoryFilter('All');
     setSortBy('Newest First');
@@ -1439,9 +1439,7 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
         if (!matchFurn) return false;
       }
 
-      // At the slider's upper endpoint the range means "and above" (for example,
-      // ₹1 Cr+), so do not treat that endpoint as a hard ceiling.
-      if (item.rawPrice < minBudget || (maxBudget < sliderMax && item.rawPrice > maxBudget)) {
+      if (item.rawPrice < minBudget || item.rawPrice > maxBudget) {
         return false;
       }
 
@@ -1902,7 +1900,7 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontWeight: 700, color: '#64748B', marginBottom: '6px' }}>
                   <span>{isRent ? '₹ 1K' : '₹ 1K'}</span>
-                  <span>{isRent ? '₹ 10 Lac+' : '₹ 1 Cr+'}</span>
+                  <span>{isRent ? '₹ 10 Lac+' : '₹ 10 Cr'}</span>
                 </div>
 
                 {/* Range Bar Graphic with Dragging & Track Clicking */}
@@ -1966,7 +1964,7 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
                 </div>
 
                 <div style={{ fontSize: '12px', color: '#16A34A', fontWeight: 800, marginTop: '12px', textAlign: 'center', backgroundColor: '#F0FDF4', padding: '6px 12px', borderRadius: '8px', border: '1px solid #DCFCE7' }}>
-                  Selected: {formatPriceVal(minBudget)} – {maxBudget >= sliderMax ? (isRent ? '₹ 10 Lac+' : '₹ 1 Cr+') : formatPriceVal(maxBudget)}
+                  Selected: {formatPriceVal(minBudget)} – {maxBudget >= sliderMax && isRent ? '₹ 10 Lac+' : formatPriceVal(maxBudget)}
                 </div>
               </div>
             </div>
