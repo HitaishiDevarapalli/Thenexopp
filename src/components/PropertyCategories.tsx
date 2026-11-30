@@ -1439,8 +1439,9 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
         if (!matchFurn) return false;
       }
 
-      // 6. Budget Slider Min / Max
-      if (item.rawPrice < minBudget || item.rawPrice > maxBudget) {
+      // At the slider's upper endpoint the range means "and above" (for example,
+      // ₹1 Cr+), so do not treat that endpoint as a hard ceiling.
+      if (item.rawPrice < minBudget || (maxBudget < sliderMax && item.rawPrice > maxBudget)) {
         return false;
       }
 
