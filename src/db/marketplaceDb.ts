@@ -1317,6 +1317,21 @@ export const isDraftListing = (item: any): boolean => {
   );
 };
 
+/** True for listings that are public, regardless of the casing/status field used by the API. */
+export const isPublishedListing = (item: any): boolean => {
+  if (!item || item.published === false || isDraftListing(item)) return false;
+
+  const nonPublicStatuses = new Set([
+    'draft', 'hidden', 'pending', 'pending approval', 'rejected', 'reserved',
+    'sold', 'expired', 'archived', 'unpublished', 'inactive'
+  ]);
+  const statuses = [item.approvalStatus, item.listingStatus]
+    .filter((value) => value !== undefined && value !== null && String(value).trim() !== '')
+    .map((value) => String(value).trim().toLowerCase());
+
+  return !statuses.some((status) => nonPublicStatuses.has(status));
+};
+
 export const persistAllToStorage = () => {
   saveToStorage('nexopp_properties_db', propertiesDb);
   saveToStorage('nexopp_franchise_db', franchiseDb);

@@ -3414,6 +3414,19 @@ app.get('/api/properties', async (req, res) => {
       const isSold = p.listingStatus === 'SOLD' || p.status === 'Sold';
       const bId = p.brokerId || (p.broker ? p.broker.id : undefined);
       const photoPayload = sanitizePropertyPhotos(p);
+      const listingStatusMap = {
+        DRAFT: 'Draft',
+        PENDING: 'Pending Approval',
+        PUBLISHED: 'Published',
+        HIDDEN: 'Hidden',
+        RESERVED: 'Reserved',
+        SOLD: 'Sold',
+        EXPIRED: 'Expired',
+        ARCHIVED: 'Archived',
+      };
+      const normalizedStatus = isSold
+        ? 'Sold'
+        : (listingStatusMap[String(p.listingStatus || '').toUpperCase()] || 'Published');
       return {
         ...p,
         ...photoPayload,
@@ -3442,8 +3455,8 @@ app.get('/api/properties', async (req, res) => {
         reraNumber: p.reraNumber || undefined,
         amenities: Array.isArray(p.amenities) ? p.amenities : [],
         customFields: p.customFields || [],
-        approvalStatus: isSold ? 'Sold' : (p.listingStatus === 'DRAFT' ? 'Draft' : p.listingStatus === 'PENDING' ? 'Pending Approval' : 'Published'),
-        listingStatus: isSold ? 'Sold' : (p.listingStatus === 'DRAFT' ? 'Draft' : p.listingStatus === 'PENDING' ? 'Pending Approval' : 'Published'),
+        approvalStatus: normalizedStatus,
+        listingStatus: normalizedStatus,
         badge: p.badge || (p.recentlySold || isSold ? 'RECENTLY SOLD' : (p.verified !== false ? 'Verified' : undefined))
       };
     });

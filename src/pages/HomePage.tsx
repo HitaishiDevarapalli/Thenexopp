@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { propertiesDb, dealersDb, selectedCity, setSelectedCity, siteSettingsDb, franchiseDb, businessDb, getDistance, demandRegionsDb, isModuleActive, showcaseVideosDb, showcaseSettingsDb, defaultMainPageStats, isDraftListing } from '../db/marketplaceDb';
+import { propertiesDb, dealersDb, selectedCity, setSelectedCity, siteSettingsDb, franchiseDb, businessDb, getDistance, demandRegionsDb, isModuleActive, showcaseVideosDb, showcaseSettingsDb, defaultMainPageStats, isDraftListing, isPublishedListing } from '../db/marketplaceDb';
 import { useLocationStore } from '../context/LocationContext';
 import { useWishlist } from '../context/WishlistContext';
 import { isRentPropertyListing } from '../utils/propertyClassification';
@@ -169,7 +169,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onPropertyClick 
     );
   };
 
-  const activeProperties = React.useMemo(() => propertiesDb.filter(p => !isPropertySold(p) && !isDraftListing(p) && (p.approvalStatus || 'Published') === 'Published'), [propertiesDb, forceUpdate]);
+  const activeProperties = React.useMemo(() => propertiesDb.filter(p => !isPropertySold(p) && isPublishedListing(p)), [propertiesDb, forceUpdate]);
   const activeFranchises = React.useMemo(() => franchiseDb.filter(f => !isDraftListing(f) && (f.approvalStatus || 'Published') === 'Published' && (f.status === undefined || f.status === 'Active')), [franchiseDb, forceUpdate]);
   const activeBusinesses = React.useMemo(() => businessDb.filter(b => !isDraftListing(b) && b.published !== false && !(b as any).sold && b.status !== 'Sold'), [businessDb, forceUpdate]);
 

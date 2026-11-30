@@ -3169,11 +3169,20 @@ export const PropertyManagementSystem: React.FC<PropertyManagementSystemProps> =
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E2E8F0', paddingBottom: '16px', marginBottom: '24px' }}>
                       <div>
                         <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#059669', margin: 0 }}>5. Media Gallery</h4>
-                        <p style={{ color: '#64748B', fontSize: '0.88rem', margin: '4px 0 0 0' }}>Upload showcase images for your property. Only the photos you choose will appear on your listing.</p>
+                        <p style={{ color: '#64748B', fontSize: '0.88rem', margin: '4px 0 0 0' }}>Upload as many showcase images as you need. You can add more photos at any time; only these photos appear on your listing.</p>
                       </div>
-                      <span style={{ padding: '6px 14px', backgroundColor: '#ECFDF5', color: '#059669', borderRadius: '16px', fontWeight: 700, fontSize: '0.8rem' }}>
-                        {getPropertyPhotos(formData).length} Photos Uploaded
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        <span style={{ padding: '6px 14px', backgroundColor: '#ECFDF5', color: '#059669', borderRadius: '16px', fontWeight: 700, fontSize: '0.8rem' }}>
+                          {getPropertyPhotos(formData).length} Photos Uploaded
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => document.getElementById('property-multi-file-input')?.click()}
+                          style={{ padding: '8px 13px', backgroundColor: '#059669', color: '#FFFFFF', border: 'none', borderRadius: '10px', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
+                        >
+                          + Add More Photos
+                        </button>
+                      </div>
                     </div>
 
                     {/* Multi-file Drag & Drop Zone */}

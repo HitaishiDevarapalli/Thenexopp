@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { propertiesDb, selectedCity, dealersDb, demandRegionsDb, getDistance, masterLocationsDb, masterPropertyTypesDb, masterPropertyStatusesDb, masterPropertyOwnershipsDb, masterLocalitiesDb, masterAreasDb, isDemandRegionsEnabled, syncWithBackend, isDraftListing } from '../db/marketplaceDb';
+import { propertiesDb, selectedCity, dealersDb, demandRegionsDb, getDistance, masterLocationsDb, masterPropertyTypesDb, masterPropertyStatusesDb, masterPropertyOwnershipsDb, masterLocalitiesDb, masterAreasDb, isDemandRegionsEnabled, syncWithBackend, isPublishedListing } from '../db/marketplaceDb';
 import { parseIndiaLocation } from '../utils/locationIntelligence';
 import { useWishlist } from '../context/WishlistContext';
 import {
@@ -239,11 +239,18 @@ const isBhkResidentialProperty = (item: any): boolean => {
 
 const matchesBhkOption = (item: any, option: string): boolean => {
   if (!isBhkResidentialProperty(item)) return false;
-  const title = String(item.title || '');
-  const configMatch = title.match(/(\d+(?:\.\d+)?(?:\s*(?:,|&|\/|\+|and)\s*\d+(?:\.\d+)?)*?)\s*BHK/i);
-  const titleConfigs = configMatch ? (configMatch[1].match(/\d+(?:\.\d+)?/g) || []).map(Number) : [];
-  const bedroomCount = Number(item.bhk);
-  const configs = [...titleConfigs, ...(Number.isFinite(bedroomCount) && bedroomCount > 0 ? [bedroomCount] : [])];
+  const textConfigs = [item.title, item.propertySubtype, item.description]
+    .map((value) => String(value || ''))
+    .flatMap((text) => {
+      const values: number[] = [];
+      const pattern = /(\d+(?:\.\d+)?(?:\s*(?:,|&|\/|\+|and)\s*\d+(?:\.\d+)?)*?)\s*BHK/gi;
+      for (const match of text.matchAll(pattern)) {
+        values.push(...(match[1].match(/\d+(?:\.\d+)?/g) || []).map(Number));
+      }
+      return values;
+    });
+  const bedroomCount = Number(item.bedrooms ?? item.bhk ?? item.bedroomCount);
+  const configs = [...textConfigs, ...(Number.isFinite(bedroomCount) && bedroomCount > 0 ? [bedroomCount] : [])];
   if (option === '4+ BHK') return configs.some(count => count >= 4);
   const requested = Number.parseFloat(option);
   return Number.isFinite(requested) && configs.some(count => count === requested);
@@ -876,9 +883,7 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
 
     const activeListings = propertiesDb.filter(
       (p) => {
-        const status = String(p.approvalStatus || p.listingStatus || '').toLowerCase();
-        return !isSoldListing(p) && p.published !== false && !isDraftListing(p) &&
-          (!status || status === 'published' || status === 'active');
+        return !isSoldListing(p) && isPublishedListing(p);
       }
     );
 
@@ -910,9 +915,7 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
 
     const activeListings = propertiesDb.filter(
       (p) => {
-        const status = String(p.approvalStatus || p.listingStatus || '').toLowerCase();
-        return !isSoldListing(p) && p.published !== false && !isDraftListing(p) &&
-          (!status || status === 'published' || status === 'active');
+        return !isSoldListing(p) && isPublishedListing(p);
       }
     );
 
@@ -1035,11 +1038,7 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
   // Rich screenshot-matching properties list
   const displayProperties = useMemo(() => {
     const activeListings = propertiesDb.filter(
-      (p) => !isDraftListing(p) &&
-             String(p.approvalStatus || '').toLowerCase() !== 'draft' &&
-             String(p.listingStatus || '').toLowerCase() !== 'draft' &&
-             String(p.approvalStatus || '').toLowerCase() !== 'hidden' &&
-             String(p.listingStatus || '').toLowerCase() !== 'hidden'
+      (p) => isPublishedListing(p)
     );
     const baseList = activeListings.map((p) => {
       const assignedBroker = dealersDb.find(d => d.id === p.dealerId || (p.assignedBrokerIds && p.assignedBrokerIds.includes(d.id)));
@@ -1082,7 +1081,7 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
           return `${val} sq ft`;
         })(),
         bhk: (() => {
-          const bedroomsNum = parseInt(String(p.bedrooms));
+          const bedroomsNum = Number(p.bedrooms);
           if (!isNaN(bedroomsNum) && bedroomsNum > 0) {
             return String(bedroomsNum);
           }
