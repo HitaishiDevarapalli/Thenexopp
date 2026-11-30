@@ -413,29 +413,32 @@ export const PropertyManagementSystem: React.FC<PropertyManagementSystemProps> =
 
   const [directImageUrlInput, setDirectImageUrlInput] = useState('');
 
+  const getPropertyPhotos = (source: Partial<PropertyListing>): string[] => {
+    const gallery = Array.isArray(source.images) ? source.images.filter(Boolean) : [];
+    if (gallery.length) return Array.from(new Set(gallery));
+    return Array.from(new Set([
+      source.image, source.image2, source.image3, source.image4, source.image5, source.image6
+    ].filter(Boolean) as string[]));
+  };
+
+  const withPropertyPhotos = (source: Partial<PropertyListing>, photos: string[]): Partial<PropertyListing> => ({
+    ...source,
+    image: photos[0] || '',
+    image2: photos[1] || '',
+    image3: photos[2] || '',
+    image4: photos[3] || '',
+    image5: photos[4] || '',
+    image6: photos[5] || '',
+    images: photos,
+  });
+
   const handlePropertyPhotoFiles = async (files: FileList | File[]) => {
     const fileArr = Array.from(files).filter(f => f.type.startsWith('image/'));
     if (fileArr.length === 0) return;
 
-    const currentImages = [
-      formData.image,
-      formData.image2,
-      formData.image3,
-      formData.image4,
-      formData.image5,
-      formData.image6
-    ].filter(Boolean) as string[];
-
-    const slotsAvailable = 6 - currentImages.length;
-    if (slotsAvailable <= 0) {
-      showNotification?.('Maximum 6 photos allowed. Please remove a photo first.', 'warning');
-      return;
-    }
-
-    const filesToProcess = fileArr.slice(0, slotsAvailable);
     const compressedList: string[] = [];
 
-    for (const file of filesToProcess) {
+    for (const file of fileArr) {
       try {
         const compressed = await compressImageFile(file);
         if (compressed) compressedList.push(compressed);
@@ -446,58 +449,23 @@ export const PropertyManagementSystem: React.FC<PropertyManagementSystemProps> =
 
     if (compressedList.length === 0) return;
 
-    const updated = [...currentImages, ...compressedList];
-    setFormData(prev => ({
-      ...prev,
-      image: updated[0] || '',
-      image2: updated[1] || '',
-      image3: updated[2] || '',
-      image4: updated[3] || '',
-      image5: updated[4] || '',
-      image6: updated[5] || '',
-      images: updated
-    }));
+    setFormData(prev => withPropertyPhotos(prev, Array.from(new Set([...getPropertyPhotos(prev), ...compressedList]))));
 
     showNotification?.(`Uploaded ${compressedList.length} photo(s) successfully!`, 'success');
   };
 
-  const handleRemovePhoto = (slotKey: 'image' | 'image2' | 'image3' | 'image4' | 'image5' | 'image6') => {
-    const keyMap = ['image', 'image2', 'image3', 'image4', 'image5', 'image6'] as const;
-    const remaining = keyMap
-      .filter(k => k !== slotKey)
-      .map(k => formData[k])
-      .filter(Boolean) as string[];
-
-    setFormData(prev => ({
-      ...prev,
-      image: remaining[0] || '',
-      image2: remaining[1] || '',
-      image3: remaining[2] || '',
-      image4: remaining[3] || '',
-      image5: remaining[4] || '',
-      image6: remaining[5] || '',
-      images: remaining
-    }));
+  const handleRemovePhoto = (photoIndex: number) => {
+    setFormData(prev => withPropertyPhotos(prev, getPropertyPhotos(prev).filter((_, index) => index !== photoIndex)));
   };
 
   const handleSetPrimaryPhoto = (index: number) => {
-    const keyMap = ['image', 'image2', 'image3', 'image4', 'image5', 'image6'] as const;
-    const current = keyMap.map(k => formData[k]).filter(Boolean) as string[];
+    const current = getPropertyPhotos(formData);
     if (index < 0 || index >= current.length) return;
     
     const [selected] = current.splice(index, 1);
     const reordered = [selected, ...current];
 
-    setFormData(prev => ({
-      ...prev,
-      image: reordered[0] || '',
-      image2: reordered[1] || '',
-      image3: reordered[2] || '',
-      image4: reordered[3] || '',
-      image5: reordered[4] || '',
-      image6: reordered[5] || '',
-      images: reordered
-    }));
+    setFormData(prev => withPropertyPhotos(prev, reordered));
     showNotification?.('Cover hero photo updated!', 'success');
   };
 
@@ -597,7 +565,7 @@ export const PropertyManagementSystem: React.FC<PropertyManagementSystemProps> =
       image6: prop.image6 || existingImgs[5] || '',
       images: existingImgs,
       propertyPurpose: rawPurpose as any,
-      status: rawPurpose === 'Rent' ? 'Rent' : 'Buy',
+      status: rawPurpose === 'Rent' || rawPurpose === 'Lease' ? 'Rent' : 'Buy',
       assignedBrokerIds: (prop.assignedBrokerIds && prop.assignedBrokerIds.length > 0) ? prop.assignedBrokerIds : (prop.dealerId ? [prop.dealerId] : [])
     });
     setAddressSearchQuery(prop.formatted_address || prop.fullAddress || `${prop.area || 'SVN Colony'}, ${prop.city || 'Guntur'}`);
@@ -705,14 +673,7 @@ export const PropertyManagementSystem: React.FC<PropertyManagementSystemProps> =
       ? editingId
       : (formData.id && !propertiesDb.some(p => p.id === formData.id) ? formData.id : `nexopp-${uniqueRandomPart}-${stateCode}-${typeCode}-${catCode}`);
 
-    const allImages = [
-      formData.image,
-      formData.image2,
-      formData.image3,
-      formData.image4,
-      formData.image5,
-      formData.image6
-    ].filter(Boolean) as string[];
+    const allImages = getPropertyPhotos(formData);
     const primaryImg = allImages[0] || formData.image || '';
 
     const preparedProperty: PropertyListing = {
@@ -803,14 +764,7 @@ export const PropertyManagementSystem: React.FC<PropertyManagementSystemProps> =
       safePriceDisplay = priceUnit === 'Crores' ? `₹${safePrice} Crore` : priceUnit === 'Lakhs' ? `₹${safePrice} Lakh` : `₹${safePrice}`;
     }
 
-    const allImages = [
-      formData.image,
-      formData.image2,
-      formData.image3,
-      formData.image4,
-      formData.image5,
-      formData.image6
-    ].filter(Boolean) as string[];
+    const allImages = getPropertyPhotos(formData);
     const primaryImg = allImages[0] || formData.image || '';
 
     const stateCode = (formData.state || 'XX').slice(0, 2).toUpperCase();
@@ -3218,7 +3172,7 @@ export const PropertyManagementSystem: React.FC<PropertyManagementSystemProps> =
                         <p style={{ color: '#64748B', fontSize: '0.88rem', margin: '4px 0 0 0' }}>Upload showcase images for your property. Only the photos you choose will appear on your listing.</p>
                       </div>
                       <span style={{ padding: '6px 14px', backgroundColor: '#ECFDF5', color: '#059669', borderRadius: '16px', fontWeight: 700, fontSize: '0.8rem' }}>
-                        {[formData.image, formData.image2, formData.image3, formData.image4, formData.image5, formData.image6].filter(Boolean).length} / 6 Photos Uploaded
+                        {getPropertyPhotos(formData).length} Photos Uploaded
                       </span>
                     </div>
 
@@ -3277,29 +3231,8 @@ export const PropertyManagementSystem: React.FC<PropertyManagementSystemProps> =
                         type="button"
                         onClick={() => {
                           if (!directImageUrlInput.trim()) return;
-                          const currentImages = [
-                            formData.image,
-                            formData.image2,
-                            formData.image3,
-                            formData.image4,
-                            formData.image5,
-                            formData.image6
-                          ].filter(Boolean) as string[];
-                          if (currentImages.length >= 6) {
-                            showNotification?.('Maximum 6 photos allowed. Please remove one first.', 'warning');
-                            return;
-                          }
-                          const updated = [...currentImages, directImageUrlInput.trim()];
-                          setFormData(prev => ({
-                            ...prev,
-                            image: updated[0] || '',
-                            image2: updated[1] || '',
-                            image3: updated[2] || '',
-                            image4: updated[3] || '',
-                            image5: updated[4] || '',
-                            image6: updated[5] || '',
-                            images: updated
-                          }));
+                          const updated = Array.from(new Set([...getPropertyPhotos(formData), directImageUrlInput.trim()]));
+                          setFormData(prev => withPropertyPhotos(prev, updated));
                           setDirectImageUrlInput('');
                           showNotification?.('Photo URL added!', 'success');
                         }}
@@ -3310,22 +3243,14 @@ export const PropertyManagementSystem: React.FC<PropertyManagementSystemProps> =
                     </div>
 
                     {/* Previews of Uploaded Images */}
-                    {([formData.image, formData.image2, formData.image3, formData.image4, formData.image5, formData.image6].some(Boolean)) ? (
+                    {getPropertyPhotos(formData).length > 0 ? (
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '16px' }}>
-                        {[
-                          { key: 'image' as const, val: formData.image, label: 'COVER HERO IMAGE' },
-                          { key: 'image2' as const, val: formData.image2, label: 'SHOWCASE SLIDE #2' },
-                          { key: 'image3' as const, val: formData.image3, label: 'SHOWCASE SLIDE #3' },
-                          { key: 'image4' as const, val: formData.image4, label: 'SHOWCASE SLIDE #4' },
-                          { key: 'image5' as const, val: formData.image5, label: 'SHOWCASE SLIDE #5' },
-                          { key: 'image6' as const, val: formData.image6, label: 'SHOWCASE SLIDE #6' }
-                        ].map((item, idx) => {
-                          if (!item.val) return null;
+                        {getPropertyPhotos(formData).map((photoUrl, idx) => {
                           return (
                             <div key={idx} style={{ backgroundColor: '#FFFFFF', border: idx === 0 ? '2px solid #059669' : '1.5px solid #E2E8F0', borderRadius: '14px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px', boxShadow: idx === 0 ? '0 4px 12px rgba(5,150,105,0.08)' : '0 2px 6px rgba(0,0,0,0.02)' }}>
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                 <span style={{ fontSize: '0.75rem', fontWeight: 800, color: idx === 0 ? '#059669' : '#334155' }}>
-                                  {idx === 0 ? '★ COVER HERO IMAGE' : item.label}
+                                  {idx === 0 ? '★ COVER HERO IMAGE' : `GALLERY PHOTO #${idx + 1}`}
                                 </span>
                                 <div style={{ display: 'flex', gap: '6px' }}>
                                   {idx !== 0 && (
@@ -3339,7 +3264,7 @@ export const PropertyManagementSystem: React.FC<PropertyManagementSystemProps> =
                                   )}
                                   <button
                                     type="button"
-                                    onClick={() => handleRemovePhoto(item.key)}
+                                      onClick={() => handleRemovePhoto(idx)}
                                     style={{ background: '#FEE2E2', border: 'none', color: '#EF4444', borderRadius: '6px', padding: '3px 8px', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}
                                   >
                                     Remove
@@ -3347,7 +3272,7 @@ export const PropertyManagementSystem: React.FC<PropertyManagementSystemProps> =
                                 </div>
                               </div>
                               <div style={{ width: '100%', height: '150px', borderRadius: '10px', overflow: 'hidden', backgroundColor: '#E2E8F0' }}>
-                                <img src={item.val} alt={item.label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                <img src={photoUrl} alt={`Property photo ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                               </div>
                             </div>
                           );

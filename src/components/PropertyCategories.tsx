@@ -35,6 +35,8 @@ import {
 } from 'react-icons/fa';
 import { LiveLocationMap } from './ui/LiveLocationMap';
 import { useLocationStore } from '../context/LocationContext';
+import { isPgProperty, isRentPropertyListing } from '../utils/propertyClassification';
+export { isPgProperty, isRentPropertyListing } from '../utils/propertyClassification';
 
 interface PropertyCategoriesProps {
   onPropertyClick?: (id: string) => void;
@@ -103,25 +105,6 @@ const getPropertyLocationArea = (item: any): string => {
   ));
 
   return usefulParts[usefulParts.length - 1] || areaParts[areaParts.length - 1] || rawArea;
-};
-
-export const isPgProperty = (item: any): boolean => {
-  if (!item) return false;
-  const lowerType = String(item.type || '').toLowerCase();
-  const lowerTitle = String(item.title || '').toLowerCase();
-  const lowerCat = String(item.category || '').toLowerCase();
-  const lowerPropType = String(item.propertyType || '').toLowerCase();
-  const lowerSubtype = String(item.propertySubtype || '').toLowerCase();
-  const lowerDesc = String(item.description || '').toLowerCase();
-  const text = [lowerType, lowerTitle, lowerCat, lowerPropType, lowerSubtype, lowerDesc].join(' ');
-
-  return (
-    text.includes('pg') ||
-    text.includes('co-living') ||
-    text.includes('coliving') ||
-    text.includes('co living') ||
-    text.includes('paying guest')
-  );
 };
 
 export const isCommercialProperty = (item: any): boolean => {
@@ -252,6 +235,18 @@ const isBhkResidentialProperty = (item: any): boolean => {
     text.includes('bhk') ||
     Number(item.bhk) > 0
   );
+};
+
+const matchesBhkOption = (item: any, option: string): boolean => {
+  if (!isBhkResidentialProperty(item)) return false;
+  const title = String(item.title || '');
+  const configMatch = title.match(/(\d+(?:\.\d+)?(?:\s*(?:,|&|\/|\+|and)\s*\d+(?:\.\d+)?)*?)\s*BHK/i);
+  const titleConfigs = configMatch ? (configMatch[1].match(/\d+(?:\.\d+)?/g) || []).map(Number) : [];
+  const bedroomCount = Number(item.bhk);
+  const configs = [...titleConfigs, ...(Number.isFinite(bedroomCount) && bedroomCount > 0 ? [bedroomCount] : [])];
+  if (option === '4+ BHK') return configs.some(count => count >= 4);
+  const requested = Number.parseFloat(option);
+  return Number.isFinite(requested) && configs.some(count => count === requested);
 };
 
 export const isSoldListing = (p: any): boolean => {
@@ -876,24 +871,23 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
   const availableAreas = useMemo(() => {
     if (!selectedCityId) return [];
     const selectedCityObj = availableCities.find(c => c.id === selectedCityId);
-    const cityName = selectedCityObj ? selectedCityObj.name.toLowerCase().trim() : '';
+    const cityName = selectedCityObj ? selectedCityObj.name.toLowerCase().split(',')[0].trim() : '';
 
     const activeListings = propertiesDb.filter(
-      (p) => !isSoldListing(p) && 
-             !isDraftListing(p) &&
-             String(p.approvalStatus || '').toLowerCase() !== 'draft' && 
-             String(p.listingStatus || '').toLowerCase() !== 'draft' && 
-             String(p.approvalStatus || '').toLowerCase() !== 'hidden' && 
-             String(p.listingStatus || '').toLowerCase() !== 'hidden'
+      (p) => {
+        const status = String(p.approvalStatus || p.listingStatus || '').toLowerCase();
+        return !isSoldListing(p) && p.published !== false && !isDraftListing(p) &&
+          (!status || status === 'published' || status === 'active');
+      }
     );
 
     const areaSet = new Set<string>();
 
     activeListings.forEach(p => {
-      const pCity = (p.city || '').toLowerCase().trim();
-      if ((cityName && (pCity.includes(cityName) || cityName.includes(pCity))) || !cityName) {
+      const pCity = (p.city || '').toLowerCase().split(',')[0].trim();
+      if (pCity && cityName && pCity === cityName) {
         const areaName = getPropertyLocationArea(p);
-        if (areaName) {
+        if (areaName && areaName.toLowerCase() !== cityName) {
           areaSet.add(areaName);
         }
       }
@@ -914,19 +908,18 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
     const areaName = selectedAreaObj ? selectedAreaObj.name.toLowerCase().trim() : '';
 
     const activeListings = propertiesDb.filter(
-      (p) => !isSoldListing(p) && 
-             !isDraftListing(p) &&
-             String(p.approvalStatus || '').toLowerCase() !== 'draft' && 
-             String(p.listingStatus || '').toLowerCase() !== 'draft' && 
-             String(p.approvalStatus || '').toLowerCase() !== 'hidden' && 
-             String(p.listingStatus || '').toLowerCase() !== 'hidden'
+      (p) => {
+        const status = String(p.approvalStatus || p.listingStatus || '').toLowerCase();
+        return !isSoldListing(p) && p.published !== false && !isDraftListing(p) &&
+          (!status || status === 'published' || status === 'active');
+      }
     );
 
     const locSet = new Set<string>();
 
     activeListings.forEach(p => {
       const pArea = getPropertyLocationArea(p).toLowerCase().trim();
-      if ((areaName && (pArea.includes(areaName) || areaName.includes(pArea))) || !areaName) {
+      if (areaName && pArea === areaName) {
         const locName = cleanLocationSegment(String(p.locality || ''));
         if (locName) {
           locSet.add(locName);
@@ -1102,7 +1095,7 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
           if (match && match[1]) {
             return match[1];
           }
-          return '3';
+          return '0';
         })(),
         bath: String(p.bathrooms || 3),
         parking: String(p.parkingSlots !== undefined && p.parkingSlots !== null ? p.parkingSlots : (p.parking || 1)),
@@ -1147,22 +1140,8 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
           }
           return calcPrice;
         })(),
-        propertyPurpose: p.propertyPurpose || (String(p.status).toLowerCase().includes('rent') ? 'Rent' : 'Sale'),
-        status: (
-          String(p.status || '').toLowerCase().includes('rent') ||
-          String(p.status || '').toLowerCase().includes('lease') ||
-          String(p.propertyPurpose || '').toLowerCase().includes('rent') ||
-          String(p.propertyPurpose || '').toLowerCase().includes('lease') ||
-          String((p as any).category || '').toLowerCase().includes('rent') ||
-          String((p as any).propertySubtype || '').toLowerCase().includes('rent') ||
-          String(p.title || '').toLowerCase().includes('for rent') ||
-          String(p.title || '').toLowerCase().includes('for lease') ||
-          String(p.title || '').toLowerCase().includes('rent/lease') ||
-          String(p.priceDisplay || '').toLowerCase().includes('/mo') ||
-          String(p.priceDisplay || '').toLowerCase().includes('/month') ||
-          String(p.priceDisplay || '').toLowerCase().includes('/yr') ||
-          String(p.priceDisplay || '').toLowerCase().includes('/year')
-        ) ? 'Rent' : (p.status || 'Buy'),
+        propertyPurpose: p.propertyPurpose || (String(p.status || '').toLowerCase().includes('rent') ? 'Rent' : 'Sale'),
+        status: p.status || 'Buy',
         availabilityCount: p.availabilityCount || 0,
         trending: p.trending || false,
         approvalStatus: p.approvalStatus,
@@ -1299,23 +1278,7 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
       (item as any).distanceTier = distanceTier;
 
       // 3. Tab Categorization
-      const isItemRent = (
-        String(item.status || '').toLowerCase() === 'rent' ||
-        String(item.status || '').toLowerCase().includes('rent') ||
-        String((item as any).propertyPurpose || '').toLowerCase() === 'rent' ||
-        String((item as any).propertyPurpose || '').toLowerCase() === 'lease' ||
-        String((item as any).category || '').toLowerCase().includes('rent') ||
-        String((item as any).category || '').toLowerCase().includes('pg') ||
-        String((item as any).category || '').toLowerCase().includes('co-living') ||
-        String((item as any).propertySubtype || '').toLowerCase().includes('rent') ||
-        String(item.title || '').toLowerCase().includes('for rent') ||
-        String(item.title || '').toLowerCase().includes('for lease') ||
-        String(item.title || '').toLowerCase().includes('rent/lease') ||
-        String(item.priceDisplay || '').toLowerCase().includes('/mo') ||
-        String(item.priceDisplay || '').toLowerCase().includes('/month') ||
-        String(item.priceDisplay || '').toLowerCase().includes('/yr') ||
-        String(item.priceDisplay || '').toLowerCase().includes('/year')
-      );
+      const isItemRent = isRentPropertyListing(item);
 
       const isCommercial = isCommercialProperty(item);
       const isPg = isPgProperty(item);
@@ -1359,11 +1322,8 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
             return isPg;
           }
 
-          if (val === '4+ BHK' && parseInt(item.bhk) >= 4) return true;
           if (val.includes('BHK')) {
-            // Specific BHK filters should only match residential homes, not PG, plots/land, or commercial spaces.
-            if (!isBhkResidentialProperty(item)) return false;
-            return `${item.bhk} BHK` === val || (item.title || '').toLowerCase().includes(val.toLowerCase());
+            return matchesBhkOption(item, val);
           }
 
           const normTitle = (item.title || '').toLowerCase();
@@ -2485,17 +2445,7 @@ export const PropertyCategories: React.FC<PropertyCategoriesProps> = ({
                       {/* Bottom-left Category Status Badge */}
                       {(() => {
                         const isCardPg = isPgProperty(prop);
-                        const isCardRent = (
-                          isCardPg ||
-                          String(prop.status || '').toLowerCase().includes('rent') ||
-                          String(prop.status || '').toLowerCase().includes('lease') ||
-                          String((prop as any).propertyPurpose || '').toLowerCase().includes('rent') ||
-                          String((prop as any).propertyPurpose || '').toLowerCase().includes('lease') ||
-                          String(prop.title || '').toLowerCase().includes('for rent') ||
-                          String(prop.title || '').toLowerCase().includes('for lease') ||
-                          String(prop.priceDisplay || '').toLowerCase().includes('/mo') ||
-                          String(prop.priceDisplay || '').toLowerCase().includes('/month')
-                        );
+                        const isCardRent = isRentPropertyListing(prop);
                         const isCardSell = String(prop.status || '').toLowerCase() === 'sell';
                         const isCardComm = isCommercialProperty(prop);
                         const badgeText = isCardPg

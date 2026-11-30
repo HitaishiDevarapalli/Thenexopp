@@ -3359,7 +3359,7 @@ const sanitizePropertyPhotos = (p) => {
     p.image4,
     p.image5,
     p.image6,
-    ...(Array.isArray(p.images) ? p.images : [])
+    ...(Array.isArray(p.images) ? p.images.map(image => typeof image === 'string' ? image : image?.url) : [])
   ].filter(Boolean).map(sanitizeUrl);
 
   const deduped = Array.from(new Set(rawList));
@@ -3403,11 +3403,11 @@ const resolveEnteredArea = (p) => {
 app.get('/api/properties', async (req, res) => {
   try {
     let props = await prisma.property.findMany({ 
-      include: { broker: true }
+      include: { broker: true, images: { orderBy: { createdAt: 'asc' } } }
     }).catch(() => []);
 
     if (!props || props.length === 0) {
-      props = await prisma.property.findMany().catch(() => []);
+      props = await prisma.property.findMany({ include: { images: { orderBy: { createdAt: 'asc' } } } }).catch(() => []);
     }
 
     const normalized = (props || []).map(p => {
@@ -3459,7 +3459,7 @@ app.get('/api/properties/:id', async (req, res) => {
     const { id } = req.params;
     const prop = await prisma.property.findUnique({
       where: { id },
-      include: { broker: true }
+      include: { broker: true, images: { orderBy: { createdAt: 'asc' } } }
     }).catch(() => null);
     if (!prop) return res.status(404).json({ error: 'Property not found' });
     
@@ -3602,12 +3602,15 @@ app.post('/api/properties', async (req, res, next) => {
       brokerId: safeBrokerId,
     };
 
+    const galleryPhotos = sanitizePropertyPhotos(newProp).images;
+
     let created;
     try {
       created = await prisma.property.create({
         data: {
           id: propId,
           ...propPayload,
+          images: { create: galleryPhotos.map((url, index) => ({ url, isPrimary: index === 0 })) },
           createdDate: newProp.createdDate || new Date().toLocaleDateString(),
         },
       });
@@ -3622,6 +3625,7 @@ app.post('/api/properties', async (req, res, next) => {
         data: {
           id: propId,
           ...cleanFallback,
+          images: { create: galleryPhotos.map((url, index) => ({ url, isPrimary: index === 0 })) },
           createdDate: newProp.createdDate || new Date().toLocaleDateString(),
         },
       });
@@ -3639,6 +3643,7 @@ app.put('/api/properties/:id', async (req, res, next) => {
     const { id } = req.params;
     const d = req.body;
     const updateData = {};
+    const galleryPhotos = Array.isArray(d.images) ? sanitizePropertyPhotos(d).images : null;
     if (d.title !== undefined) updateData.title = String(d.title);
     if (d.description !== undefined) updateData.description = String(d.description);
     if (d.image !== undefined) updateData.image = String(d.image);
@@ -3779,6 +3784,17 @@ app.put('/api/properties/:id', async (req, res, next) => {
           }
         }).catch(() => null);
       } catch (favErr) {}
+    }
+
+    if (galleryPhotos) {
+      await prisma.$transaction(async (tx) => {
+        await tx.propertyImage.deleteMany({ where: { propertyId: id } });
+        if (galleryPhotos.length) {
+          await tx.propertyImage.createMany({
+            data: galleryPhotos.map((url, index) => ({ propertyId: id, url, isPrimary: index === 0 }))
+          });
+        }
+      });
     }
 
     return res.json(updated);

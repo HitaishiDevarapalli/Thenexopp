@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { propertiesDb, dealersDb, selectedCity, setSelectedCity, siteSettingsDb, franchiseDb, businessDb, getDistance, demandRegionsDb, isModuleActive, showcaseVideosDb, showcaseSettingsDb, defaultMainPageStats, isDraftListing } from '../db/marketplaceDb';
 import { useLocationStore } from '../context/LocationContext';
 import { useWishlist } from '../context/WishlistContext';
+import { isRentPropertyListing } from '../utils/propertyClassification';
 const ShowcaseVideoCarousel = React.lazy(() =>
   import('../components/ShowcaseVideoCarousel').then((m) => ({ default: m.ShowcaseVideoCarousel }))
 );
@@ -288,19 +289,6 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onPropertyClick 
 
   const rawBusinesses = filterAndSortByDistance(activeBusinesses);
 
-  const isRentProperty = (p: any) => (
-    String(p.status || '').toLowerCase().includes('rent') ||
-    String(p.status || '').toLowerCase().includes('lease') ||
-    String(p.propertyPurpose || '').toLowerCase().includes('rent') ||
-    String(p.propertyPurpose || '').toLowerCase().includes('lease') ||
-    String(p.category || '').toLowerCase().includes('rent') ||
-    String(p.propertySubtype || '').toLowerCase().includes('rent') ||
-    String(p.title || '').toLowerCase().includes('for rent') ||
-    String(p.title || '').toLowerCase().includes('for lease') ||
-    String(p.priceDisplay || '').toLowerCase().includes('/month') ||
-    String(p.priceDisplay || '').toLowerCase().includes('/mo')
-  );
-
   const toPropertyShowcaseCard = (p: any, listingType: 'Rent' | 'Buy') => ({
     id: p.id,
     title: p.title || `${p.bedrooms || 3} BHK ${p.category || 'Property'}`,
@@ -316,15 +304,13 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onPropertyClick 
 
   const rentPropertyListingsShowcase = React.useMemo(() => {
     return activeProperties
-      .filter(p => !isPropertySold(p) && p.listingStatus !== 'Hidden' && p.listingStatus !== 'Draft' && isRentProperty(p))
-      .slice(0, 4)
+      .filter(p => !isPropertySold(p) && p.listingStatus !== 'Hidden' && p.listingStatus !== 'Draft' && isRentPropertyListing(p))
       .map(p => toPropertyShowcaseCard(p, 'Rent'));
   }, [activeProperties]);
 
   const buyPropertyListingsShowcase = React.useMemo(() => {
     return activeProperties
-      .filter(p => !isPropertySold(p) && p.listingStatus !== 'Hidden' && p.listingStatus !== 'Draft' && !isRentProperty(p))
-      .slice(0, 4)
+      .filter(p => !isPropertySold(p) && p.listingStatus !== 'Hidden' && p.listingStatus !== 'Draft' && !isRentPropertyListing(p))
       .map(p => toPropertyShowcaseCard(p, 'Buy'));
   }, [activeProperties]);
 
